@@ -27,7 +27,7 @@ Then [open an issue](../../issues/new/choose) with the bug report form. The form
 - Where you saw the problem: the glTF viewer, Blender, or both.
 - The full console log. Press **F12**, open **Console**, type `[Ripper]` in the filter box, then copy all lines.
 
-Without the model link and the log, the problem usually cannot be found.
+Without the model link and the log, I usually cannot find the problem.
 
 Do not attach exported files, textures or screenshots of models that you do not have the rights to share. The link to the model page is enough.
 

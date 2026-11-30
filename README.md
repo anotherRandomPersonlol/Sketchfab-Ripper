@@ -114,7 +114,7 @@ Click the gear icon in the panel. Settings are saved between visits. Hover over 
 
 ## Tested models
 
-These models were exported with the script and opened in Blender. The list grows as the script improves. The [Credits](#credits) section has the authors and the license.
+I exported these models with the script and opened them in Blender. The list grows as the script improves. The [Credits](#credits) section has the authors and the license.
 
 - [phoenix bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042)
 - [Just a girl](https://sketchfab.com/3d-models/just-a-girl-b2359160a4f54e76b5ae427a55d9594d)
