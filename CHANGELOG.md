@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Stretched triangles between separate parts, and the same geometry repeated in several meshes** (issue #8, Arrow Type). The viewer can store several objects in one shared index buffer and draw each object with only a range of it. The script exported the whole buffer for every object, so each mesh held all the other objects too, plus the strip triangles across the range ends that the viewer never draws. The script now exports only the range that each object draws.
+
 ## v1.7.5
 
 ### Fixed

@@ -251,3 +251,31 @@ def test_sandbox_leaves_viewer_alone(ripper):
     assert any('isolated sandbox' in l for l in r.logs)
     status = r.page.text_content('#ripper-status')
     assert 'sandbox' in status, status
+
+
+# ====================================================================
+# Shared index buffer with draw ranges (issue #8, Arrow Type)
+# ====================================================================
+# The viewer merges objects into one vertex buffer and one strip index buffer and draws each
+# object with only a range of the indices (osgjs DrawElements count + offset in bytes).
+SHARED_SCENE = f"""() => {{ {MK}
+  const root = {{_name:'Scene - RootModel', matrix:I, _parents:[]}};
+  const v = new Float32Array([0,0,0, 1,0,0, 0,1,0, 1,1,0,  10,0,0, 11,0,0, 10,1,0, 11,1,0]);
+  const n = new Float32Array(24).map((_, i) => i % 3 === 2 ? 1 : 0);
+  const idx = new Uint16Array([0,1,2,3, 4,5,6,7]);   // two quads as one strip buffer
+  const attrs = {{ Vertex:{{_elements:v}}, Normal:{{_elements:n}} }};
+  const mk2 = (name, first, count) => ({{ _name:name, matrix:I, _parents:[{{_name:name, matrix:I, _parents:[root]}}],
+    _attributes: attrs, _primitives:[{{mode:5, indices:{{_elements:idx}}, count, offset: first * 2}}] }});
+  window.attachbody(mk2('QuadA', 0, 4));
+  window.attachbody(mk2('QuadB', 4, 4)); }}"""
+
+
+def test_shared_index_buffer_draw_ranges(ripper):
+    r = ripper()
+    r.scene(SHARED_SCENE)
+    res = r.export()
+    ok(res, r)
+    g = res['gltf']
+    tris = [g['accessors'][m['primitives'][0]['indices']]['count'] // 3 for m in g['meshes']]
+    assert tris == [2, 2], f'each object has only its own quad, no bridge to the other one; got {tris}'
+    assert any('shared index buffer' in l for l in r.logs)
