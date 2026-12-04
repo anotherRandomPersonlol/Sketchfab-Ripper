@@ -100,7 +100,16 @@ body:
         2. Open the Console tab.
         3. Type `[Ripper]` in the filter box.
         4. Export the model again.
-        5. Copy all the lines and paste them here.
+        5. Copy all the lines, from `[Ripper] init` to `[Ripper] export done` (or `export failed`), and paste them here.
+
+        Paste the full log, not only the errors. The normal lines show what the script found in the model, and most problems are visible only in them.
+      placeholder: |
+        [Ripper] init
+        [Ripper] patched 2b5a2346934cf652f5aad6dca09f4f35-v2.js → patch_0,patch_1,patch_2,patch_4
+        [Ripper] export started (GLB)
+        [Ripper] viewer: meshes 17, skinned 0 ...
+        ...
+        [Ripper] export done: Model.zip
       render: text
     validations:
       required: true

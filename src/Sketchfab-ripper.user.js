@@ -108,7 +108,7 @@
         VERTEX_COLOR_SRGB: true,    // true: treat Sketchfab Color bytes as sRGB and write linear COLOR_0 (matches the viewer's look)
         EXPORT_SCALE: 1,            // uniform scale on the scene root (0.01 for models authored in centimetres)
         FLAT_MR_FROM_VIEWER: true,  // true: metalness/roughness of texture-less materials as the viewer shows them; false: neutral metal 0 / rough 0.5
-        DROP_STRIP_SLIVERS: true,   // drop long, near-zero-width bridging triangles inside triangle strips (the "stripes")
+        DROP_STRIP_SLIVERS: false,  // drop long, near-zero-width bridging triangles inside triangle strips. Off since the draw-range fix (NOTES Round 32): the "stripes" came from whole shared index buffers
         REDUCE_KEYS: true,          // drop keyframes that interpolation between the kept keys already reproduces (tolerance scales with the model size)
         KEEP_STILL_CLIPS: false,    // true: a clip in which no joint moves is exported as a pose clip (2 equal keys); false: such clips are left out
         EXPORT_ANNOTATIONS: false,  // true: each Sketchfab annotation becomes an empty node (title as name, text and camera view in extras)
@@ -1957,6 +1957,7 @@
         if (!noIndices) {
             const pr = o._primitives && o._primitives[0];
             parts.push(pr && pr.indices && pr.indices._elements ? pr.indices._elements.length : -1);
+            if (pr && pr.indices && pr.indices._elements) { const r = drawRange(pr); parts.push(r.first, r.count); }
         }
         return parts.join(',');
     }
@@ -2835,10 +2836,31 @@
     // ====================================================================
     // glTF builder
     // ====================================================================
+    // The index range a DrawElements primitive draws. The viewer can merge several objects into
+    // one shared index buffer and draw each object (material) with only a range of it: osgjs keeps
+    // the range in count and offset (bytes). The whole buffer would add the other objects' triangles
+    // and the strip triangles across the range ends, which the viewer never draws (issue #8).
+    // offset is in bytes. In Sketchfab's build getFirst() returns the same byte value (not an
+    // element index), so offset is read directly. Returns { indices, first, count, total, bad }.
+    function drawRange(p) {
+        const el = p.indices._elements, total = el.length, bpe = el.BYTES_PER_ELEMENT || 2;
+        let first = 0, count = total;
+        const off = typeof p.offset === 'number' ? p.offset : 0;
+        const cnt = typeof p.count === 'number' ? p.count : (typeof p.getCount === 'function' ? p.getCount() : total);
+        if (off > 0) first = Math.floor(off / bpe);
+        if (cnt > 0) count = cnt;
+        if (!(first < total)) return { indices: el, first: 0, count: total, total, bad: true };   // invalid range: keep all
+        if (first + count > total) count = total - first;
+        const indices = first === 0 && count === total ? el : el.subarray(first, first + count);
+        return { indices, first, count, total };
+    }
+
     function parseobj(obj) {
         const list = [];
         (obj._primitives || []).forEach((p) => {
-            if (p && p.indices) list.push({ mode: p.mode, indices: p.indices._elements });
+            if (!p || !p.indices || !p.indices._elements) return;
+            const r = drawRange(p);
+            list.push({ mode: p.mode, indices: r.indices, range: r.count < r.total || r.bad ? r : null });
         });
         const attr = obj._attributes || {};
         let joints  = attr.Joints0  || attr.JOINTS_0 || attr.joints0 || attr.Joints  || attr.JOINTS  || attr.Bones || attr.BONES;
@@ -4084,6 +4106,10 @@
                         triParts.push(tl);
                     });
                     if (mdl.primitives.length > 1) log('primitives:', nm, mdl.primitives.length, `(mode x indices: ${modeLog.join(', ')})`);
+                    mdl.primitives.forEach((pr) => {
+                        if (pr.range && pr.range.bad) warn(`mesh ${nm}: draw range outside the index buffer (${pr.range.total} indices), all indices exported`);
+                        else if (pr.range) log(`mesh ${nm}: draws indices ${pr.range.first}..${pr.range.first + pr.range.count - 1} of a shared index buffer of ${pr.range.total}`);
+                    });
                     if (triParts.length) {
                         mergedInd = [];
                         triParts.forEach((tl) => { for (let tq = 0; tq < tl.length; tq++) mergedInd.push(tl[tq]); });
