@@ -568,3 +568,11 @@ Found on a helicopter model (DC News helicopter) that is no longer on Sketchfab,
 - First version put the offset on scene_root: Blender then shows scene_root's pivot below the model. Second version put it into scene_root's children: the pivot of `mesh_0` (parent of the split parts) was then off the model.
 - Final: static models (no skins, no animations, no mesh used by 2 nodes, float VEC3 positions with one user each) get the offset baked into the vertex positions, converted to each mesh node's local space, min/max are updated with `Math.fround`. Every node keeps its transform, so all pivots stay at the floor centre. Empty leaf nodes (annotation points) get the offset in their translation. Other models get it on scene_root's children, or on a new `centre_offset` node if a child has an animated translation.
 - Tests: plain, split and annotation exports, GLB and FBX, glTF validator 0 errors, 0 warnings. Teeth confirmed in Blender.
+
+## Round 32: shared index buffers and draw ranges (issue #8, Arrow Type)
+
+- Arrow Type: 15 of 17 meshes exported byte-identical (one 23,561-index strip each), with stretched triangles between the arrow tails. The viewer merges objects into one vertex buffer and one index buffer per primitive type, and draws each object (material) with a range of it.
+- The range is on the osgjs DrawElements: `count` (indices) and `offset` (bytes). In Sketchfab's build `getFirst()` returns the same byte value, not an element index. Keys on the primitive: `mode|count|offset|indices|uType`.
+- Arrow Type ranges join end to end over the whole buffer: Field_Point001 0..380, Rain_Point 381..5834, WoodArrow_Fire 5835..10010, ... Field_Point 23180..23560 (offset 46360 bytes).
+- `drawRange` slices the indices to the range; the builder logs `draws indices a..b of a shared index buffer of N`, and warns when a range is outside the buffer. Export: 9.3 MB -> 2.3 MB, 1151 -> 108 parts with Split on, glTF validator 0 errors.
+- With the ranges applied, the strip sliver filter dropped no triangles on Arrow Type (before: 21 per mesh). Earlier "strip bridge" models may have had the same cause; check them with Drop strip slivers off.
