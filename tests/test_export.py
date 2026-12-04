@@ -257,7 +257,8 @@ def test_sandbox_leaves_viewer_alone(ripper):
 # Shared index buffer with draw ranges (issue #8, Arrow Type)
 # ====================================================================
 # The viewer merges objects into one vertex buffer and one strip index buffer and draws each
-# object with only a range of the indices (osgjs DrawElements count + offset in bytes).
+# object with only a range of the indices (osgjs DrawElements count + offset in bytes). As in
+# Sketchfab's build, getFirst() returns the byte offset too (seen on Arrow Type).
 SHARED_SCENE = f"""() => {{ {MK}
   const root = {{_name:'Scene - RootModel', matrix:I, _parents:[]}};
   const v = new Float32Array([0,0,0, 1,0,0, 0,1,0, 1,1,0,  10,0,0, 11,0,0, 10,1,0, 11,1,0]);
@@ -265,7 +266,8 @@ SHARED_SCENE = f"""() => {{ {MK}
   const idx = new Uint16Array([0,1,2,3, 4,5,6,7]);   // two quads as one strip buffer
   const attrs = {{ Vertex:{{_elements:v}}, Normal:{{_elements:n}} }};
   const mk2 = (name, first, count) => ({{ _name:name, matrix:I, _parents:[{{_name:name, matrix:I, _parents:[root]}}],
-    _attributes: attrs, _primitives:[{{mode:5, indices:{{_elements:idx}}, count, offset: first * 2}}] }});
+    _attributes: attrs, _primitives:[{{mode:5, indices:{{_elements:idx}}, count, offset: first * 2, uType: 5123,
+      getCount() {{ return this.count; }}, getFirst() {{ return this.offset; }} }}] }});
   window.attachbody(mk2('QuadA', 0, 4));
   window.attachbody(mk2('QuadB', 4, 4)); }}"""
 

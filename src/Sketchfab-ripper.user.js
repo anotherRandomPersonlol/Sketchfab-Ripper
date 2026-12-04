@@ -2840,15 +2840,16 @@
     // one shared index buffer and draw each object (material) with only a range of it: osgjs keeps
     // the range in count and offset (bytes). The whole buffer would add the other objects' triangles
     // and the strip triangles across the range ends, which the viewer never draws (issue #8).
-    // Returns { indices, first, count, total }.
+    // offset is in bytes. In Sketchfab's build getFirst() returns the same byte value (not an
+    // element index), so offset is read directly. Returns { indices, first, count, total, bad }.
     function drawRange(p) {
         const el = p.indices._elements, total = el.length, bpe = el.BYTES_PER_ELEMENT || 2;
         let first = 0, count = total;
-        const off = typeof p.getFirst === 'function' ? p.getFirst() * bpe : p.offset;
-        const cnt = typeof p.getCount === 'function' ? p.getCount() : p.count;
-        if (typeof off === 'number' && off > 0) first = Math.floor(off / bpe);
-        if (typeof cnt === 'number' && cnt > 0) count = cnt;
-        if (!(first < total)) return { indices: el, first: 0, count: total, total };   // invalid range: keep all
+        const off = typeof p.offset === 'number' ? p.offset : 0;
+        const cnt = typeof p.count === 'number' ? p.count : (typeof p.getCount === 'function' ? p.getCount() : total);
+        if (off > 0) first = Math.floor(off / bpe);
+        if (cnt > 0) count = cnt;
+        if (!(first < total)) return { indices: el, first: 0, count: total, total, bad: true };   // invalid range: keep all
         if (first + count > total) count = total - first;
         const indices = first === 0 && count === total ? el : el.subarray(first, first + count);
         return { indices, first, count, total };
@@ -2859,7 +2860,7 @@
         (obj._primitives || []).forEach((p) => {
             if (!p || !p.indices || !p.indices._elements) return;
             const r = drawRange(p);
-            list.push({ mode: p.mode, indices: r.indices, range: r.count < r.total ? r : null });
+            list.push({ mode: p.mode, indices: r.indices, range: r.count < r.total || r.bad ? r : null });
         });
         const attr = obj._attributes || {};
         let joints  = attr.Joints0  || attr.JOINTS_0 || attr.joints0 || attr.Joints  || attr.JOINTS  || attr.Bones || attr.BONES;
@@ -4106,7 +4107,8 @@
                     });
                     if (mdl.primitives.length > 1) log('primitives:', nm, mdl.primitives.length, `(mode x indices: ${modeLog.join(', ')})`);
                     mdl.primitives.forEach((pr) => {
-                        if (pr.range) log(`mesh ${nm}: draws indices ${pr.range.first}..${pr.range.first + pr.range.count - 1} of a shared index buffer of ${pr.range.total}`);
+                        if (pr.range && pr.range.bad) warn(`mesh ${nm}: draw range outside the index buffer (${pr.range.total} indices), all indices exported`);
+                        else if (pr.range) log(`mesh ${nm}: draws indices ${pr.range.first}..${pr.range.first + pr.range.count - 1} of a shared index buffer of ${pr.range.total}`);
                     });
                     if (triParts.length) {
                         mergedInd = [];
