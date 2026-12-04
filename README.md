@@ -87,7 +87,7 @@ Click the gear icon in the panel. Settings are saved between visits. Hover over 
 | Auto-reload | On | Reloads the page one time if the script cannot connect to the viewer. |
 | Double sided | On | Marks materials as double-sided, as in the viewer. |
 | Auto single sided (viewer flag) | On | Keeps a material single-sided if the viewer shows it single-sided. |
-| Drop strip slivers (stripes) | On | Removes long thin triangles that connect separate parts. |
+| Drop strip slivers (stripes) | Off | Removes long thin triangles that connect separate parts. The draw-range fix in v1.7.6 removed the cause of these stripes, so this setting is a fallback for a model that still shows them. |
 | Reduce keyframes | On | Leaves out animation keys that interpolation between the neighboring keys already reproduces. Files get about half as large. Turn it off if an animation looks wrong. |
 | Keep still clips | Off | A clip in which no joint moves (a pose clip) becomes a pose of the skeleton, with two equal keys. Off: such clips are left out of the file. |
 | Export annotations | Off | Each annotation of the model becomes an empty object at its point, named after its title ("1. Title", in an `annotations` group). Its text and camera view (`eye`, `target`) are kept in the node's extras (custom properties in Blender). |

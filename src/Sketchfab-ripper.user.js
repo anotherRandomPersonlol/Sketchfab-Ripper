@@ -108,7 +108,7 @@
         VERTEX_COLOR_SRGB: true,    // true: treat Sketchfab Color bytes as sRGB and write linear COLOR_0 (matches the viewer's look)
         EXPORT_SCALE: 1,            // uniform scale on the scene root (0.01 for models authored in centimetres)
         FLAT_MR_FROM_VIEWER: true,  // true: metalness/roughness of texture-less materials as the viewer shows them; false: neutral metal 0 / rough 0.5
-        DROP_STRIP_SLIVERS: true,   // drop long, near-zero-width bridging triangles inside triangle strips (the "stripes")
+        DROP_STRIP_SLIVERS: false,  // drop long, near-zero-width bridging triangles inside triangle strips. Off since the draw-range fix (NOTES Round 32): the "stripes" came from whole shared index buffers
         REDUCE_KEYS: true,          // drop keyframes that interpolation between the kept keys already reproduces (tolerance scales with the model size)
         KEEP_STILL_CLIPS: false,    // true: a clip in which no joint moves is exported as a pose clip (2 equal keys); false: such clips are left out
         EXPORT_ANNOTATIONS: false,  // true: each Sketchfab annotation becomes an empty node (title as name, text and camera view in extras)

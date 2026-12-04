@@ -6,6 +6,7 @@
 - **Stretched triangles between separate parts, and the same geometry repeated in several meshes** (issue #8, Arrow Type). The viewer can store several objects in one shared index buffer and draw each object with only a range of it. The script exported the whole buffer for every object, so each mesh held all the other objects too, plus the strip triangles across the range ends that the viewer never draws. The script now exports only the range that each object draws. Arrow Type: 9.3 MB GLB before, 2.3 MB after.
 
 ### Changed
+- **Drop strip slivers** is off by default. The stripes it removed came from the whole shared index buffer (see above). The Treehouse model exports with no stripes with the setting off. The setting stays as a fallback. If you changed any setting before, your saved value stays as it is.
 - The bug report form asks for the full `[Ripper]` log, from `init` to `export done`, with an example.
 
 ## v1.7.5
