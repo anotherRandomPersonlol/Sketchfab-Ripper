@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The script file now includes the MIT license text, the same as the `LICENSE` file. The notice stays with every copy of the script, also when it is installed or copied without the repository.
+
 ## v1.7.6
 
 ### Fixed
