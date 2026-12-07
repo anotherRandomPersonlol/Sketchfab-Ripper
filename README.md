@@ -134,6 +134,8 @@ A model that fails? Please [report it](#report-a-problem).
 
 If a model does not export correctly, [open an issue](../../issues/new/choose) and use the bug report form. It asks for the model link, your settings, the steps and the console log. I need these to find the problem.
 
+Lines such as `TypeError: Failed to fetch` or `ERR_BLOCKED_BY_CLIENT` come from Sketchfab requests that an ad blocker stopped. These lines are harmless, and the script does not cause them. The `[Ripper]` lines are the lines that help.
+
 For questions, use [Discussions](../../discussions). For code changes, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Technical notes are in [`docs/NOTES.md`](docs/NOTES.md): how the viewer stores data, the decisions in the exporter and the test history. [`tools/`](tools/) has read-only console probes. Paste one in the console of the viewer frame to examine a model.

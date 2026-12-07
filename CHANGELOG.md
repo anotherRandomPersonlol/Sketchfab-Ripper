@@ -7,6 +7,7 @@
 - **Pixel-art textures looked blurred in the export.** The viewer draws them with NEAREST filtering (sharp pixels), but the GLB had no texture sampler, so glTF viewers and Blender smoothed them. Textures with NEAREST filtering in the viewer now get a NEAREST sampler in the GLB.
 
 ### Changed
+- README: the console errors that ad blockers cause (`Failed to fetch`, `ERR_BLOCKED_BY_CLIENT`) are harmless and not from the script.
 - The script file now includes the MIT license text, the same as the `LICENSE` file. The notice stays with every copy of the script, also when it is installed or copied without the repository.
 
 ## v1.7.6
