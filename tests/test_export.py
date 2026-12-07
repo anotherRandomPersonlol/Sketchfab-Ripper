@@ -281,3 +281,33 @@ def test_shared_index_buffer_draw_ranges(ripper):
     tris = [g['accessors'][m['primitives'][0]['indices']]['count'] // 3 for m in g['meshes']]
     assert tris == [2, 2], f'each object has only its own quad, no bridge to the other one; got {tris}'
     assert any('shared index buffer' in l for l in r.logs)
+
+
+# ====================================================================
+# Pixel-art textures (issue #10, Goblins, Blockbench)
+# ====================================================================
+def test_variant_choice_never_smaller(ripper, base_url):
+    """The texture hook must not hand the viewer a smaller variant than it asked for, even when the
+    smaller file has more bytes (tiny pixel-art PNG originals)."""
+    r = ripper()
+    got = r.page.evaluate("""() => {
+      const model = { attributes: { name: 'skin.png', images: [
+        { url: 'https://x/skin_32.png',  width: 32,  height: 32,  size: 900, pk: 1, options: { format: 'RGBA' } },
+        { url: 'https://x/skin_128.png', width: 128, height: 128, size: 600, pk: 1, options: { format: 'RGBA' } } ] } };
+      return window.drawhookcanvas({ url: 'https://x/skin_128.png', width: 128, height: 128, options: { format: 'RGBA' } }, model).url; }""")
+    assert got.endswith('skin_128.png'), got
+
+
+def test_nearest_filter_sampler(ripper, base_url):
+    """A texture with NEAREST filtering in the viewer gets a NEAREST glTF sampler."""
+    r = ripper()
+    scene = TEX_SCENE.replace("{ texture: { _image: { _url: r1.url } } }", "{ texture: { _image: { _url: r1.url }, _magFilter: 9728, _minFilter: 9728 } }")
+    assert scene != TEX_SCENE
+    r.page.evaluate(f'([B, a]) => ({scene})(B, a)', [base_url + '/tex/', False])
+    r.page.wait_for_timeout(300)
+    res = r.export()
+    ok(res, r)
+    g = res['gltf']
+    tex = g['textures'][g['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']]
+    assert 'sampler' in tex, g.get('textures')
+    assert g['samplers'][tex['sampler']]['magFilter'] == 9728

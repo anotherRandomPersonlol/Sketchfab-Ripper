@@ -1624,7 +1624,13 @@
                     if (!packed || !packed.texture) continue;
                     const img = packed.texture._image;
                     const imM = packed.texture._imageModel;
+                    // Pixel-art textures use NEAREST (9728) filtering in the viewer; the export keeps it.
+                    const nearest = packed.texture._magFilter === 9728;
+                    const minF = packed.texture._minFilter;
+                    const iu = img && (img._url || img.url);
+                    if (nearest && iu && saveimagecache2[iu]) { saveimagecache2[iu].nearest = true; saveimagecache2[iu].minFilter = minF; }
                     map[chName] = {
+                        nearest, minFilter: minF,
                         img,   // osg image (its _imageObject is the loaded <img>), used for the matcap colour
                         url : img && (img._url || img.url),
                         name: imM && imM.attributes && imM.attributes.name,
@@ -1907,14 +1913,25 @@
             if (isSmall && !(imagemodel && e.options && imagemodel.attributes && imagemodel.attributes.images)) return e;
             if (imagemodel && e.options && imagemodel.attributes && imagemodel.attributes.images) {
                 const alpha = e.options.format;
-                let url_image = e.url, max_size = 0, obr = e;
+                let url_image = e.url, bestArea = -1, bestSize = -1, obr = e;
+                // The largest variant by pixel count (bytes only break ties). Picking by bytes could hand
+                // the viewer a smaller image: pixel-art originals (Blockbench) are tiny PNGs, so a 32x32
+                // variant won and the viewer showed it blurred (issue #10).
                 imagemodel.attributes.images.forEach((img) => {
-                    const ok = alpha === 'A' ? img.options.format === alpha : true;
+                    if (!img || !img.url) return;
+                    const ok = alpha === 'A' ? (img.options && img.options.format === alpha) : true;
                     let d = img.width; while (d > 0 && d % 2 === 0) d = d / 2;
-                    if (img.size > max_size && ok && d === 1) {
-                        max_size = img.size; url_image = img.url; obr = img;
+                    if (!ok || d !== 1) return;
+                    const area = (img.width || 0) * (img.height || 0), size = img.size || 0;
+                    if (area > bestArea || (area === bestArea && size > bestSize)) {
+                        bestArea = area; bestSize = size; url_image = img.url; obr = img;
                     }
                 });
+                // Never smaller than the image the viewer asked for: it knows what it can show.
+                if (!isSmall && bestArea < (e.width || 0) * (e.height || 0)) {
+                    obr = imagemodel.attributes.images.find((im) => im && im.url === e.url) || e;
+                    url_image = e.url;
+                }
                 if (isSmall && !(obr && obr.width <= e.width)) return e;   // a larger variant will come
                 if (!saveimagecache2[url_image]) {
                     const base = pickTextureName(imagemodel, url_image);
@@ -2603,7 +2620,9 @@
                     if (!result || !result.blob) return;
                     const fname = `${san}_MR${result.ext}`;
                     objects[fname] = result.blob;
+                    const mrSrc = cm.RoughnessPBR || cm.GlossinessPBR || cm.MetalnessPBR;
                     saveimagecache2[`__merged_mr__:${san}`] = {
+                        nearest: !!(mrSrc && mrSrc.nearest), minFilter: mrSrc && mrSrc.minFilter,
                         name: `${san}_MR`,
                         fileExt: result.ext,
                         dataURL: 'merged',
@@ -2739,7 +2758,8 @@
                         if (!result || !result.blob) return;
                         const fname = `${san}_Alpha${result.ext}`;
                         objects[fname] = result.blob;
-                        saveimagecache2[`__merged_op__:${san}`] = { name: `${san}_Alpha`, fileExt: result.ext, dataURL: 'merged' };
+                        saveimagecache2[`__merged_op__:${san}`] = { name: `${san}_Alpha`, fileExt: result.ext, dataURL: 'merged',
+                            nearest: !!cm.AlbedoPBR.nearest, minFilter: cm.AlbedoPBR.minFilter };
                         log('merged opacity:', mName, '→', fname, `${result.blob.size}B (additive: alpha from the colour brightness)`);
                     }).catch((e) => {
                         warn('opacity merge failed for', mName, e.message);
@@ -2773,10 +2793,12 @@
                     if (!result || !result.blob) return;
                     const fname = `${san}_Alpha${result.ext}`;
                     objects[fname] = result.blob;
+                    const opNear = (cm.AlbedoPBR && !cm.AlbedoPBR.atlas) ? cm.AlbedoPBR : opSrc;
                     saveimagecache2[`__merged_op__:${san}`] = {
                         name: `${san}_Alpha`,
                         fileExt: result.ext,
-                        dataURL: 'merged'
+                        dataURL: 'merged',
+                        nearest: !!(opNear && opNear.nearest), minFilter: opNear && opNear.minFilter
                     };
                     log('merged opacity:', mName, '→', fname, `${result.blob.size}B`);
                 }).catch((e) => {
@@ -3303,6 +3325,8 @@
     // Every captured texture with a file, under an ASCII-safe unique name, indexed by URL and by name.
     function buildTexturePool() {
         let images = [], textures = [], imageKeys = [], usedSafe = {};
+        // Reading every mesh's channel map marks the captured textures that use NEAREST filtering.
+        (window.allmodel || []).forEach((obj) => getChannelTextureMap(obj));
         const textureUrlToIndex  = {};
         const textureNameToIndex = {};
         for (let key in saveimagecache2) {
@@ -3320,7 +3344,7 @@
             const ii = images.length;
             imageKeys.push({ key: (t.name || 'texture') + ext, safe: safeName });
             images.push({ uri: path });
-            textures.push({ source: ii });
+            textures.push(t.nearest ? { source: ii, nearest: true, minFilter: t.minFilter } : { source: ii });
             const nu = normalizeUrl(key);
             if (nu) textureUrlToIndex[nu] = ii;
             const sn = sanitizeTextureName(t.name);
@@ -3344,7 +3368,14 @@
             if (!texUsed[ti2]) continue;
             texNew[ti2] = keptTextures.length;
             keptImages.push({ uri: images[textures[ti2].source].uri });
-            keptTextures.push({ source: keptImages.length - 1 });
+            const kt = { source: keptImages.length - 1 };
+            if (textures[ti2].nearest) {
+                // glTF sampler for pixel-art textures (viewer NEAREST filtering): without it, viewers and
+                // Blender smooth the pixels. A valid glTF minFilter is kept, otherwise NEAREST.
+                const mf = [9728, 9729, 9984, 9985, 9986, 9987].indexOf(textures[ti2].minFilter) >= 0 ? textures[ti2].minFilter : 9728;
+                kt.sampler = { magFilter: 9728, minFilter: mf };
+            }
+            keptTextures.push(kt);
             zipTex[imageKeys[textures[ti2].source].key] = imageKeys[textures[ti2].source].safe;
         }
         function remapTex(o) { if (o && typeof o.index === 'number') o.index = texNew[o.index]; }
@@ -3354,7 +3385,16 @@
             remapTex(m.normalTexture); remapTex(m.occlusionTexture); remapTex(m.emissiveTexture);
         });
         if (keptTextures.length !== textures.length) log(`textures: ${keptTextures.length} used, ${textures.length - keptTextures.length} unused dropped`);
-        return { images: keptImages, textures: keptTextures, zipTex };
+        // Samplers: one per distinct filter pair, referenced by index.
+        const samplers = [], sKey = {};
+        keptTextures.forEach((kt) => {
+            if (!kt.sampler) return;
+            const k = `${kt.sampler.magFilter}/${kt.sampler.minFilter}`;
+            if (sKey[k] === undefined) { sKey[k] = samplers.length; samplers.push(kt.sampler); }
+            kt.sampler = sKey[k];
+        });
+        if (samplers.length) log(`textures: ${keptTextures.filter((kt) => kt.sampler !== undefined).length} with NEAREST filtering (pixel art)`);
+        return { images: keptImages, textures: keptTextures, zipTex, samplers };
     }
 
     // GLB container: 12-byte header, JSON chunk (space padded), BIN chunk (zero padded).
@@ -4877,9 +4917,11 @@
             // Drop textures no material references (captured env/matcap/leftover images), see pruneUnusedTextures.
             const pruned = pruneUnusedTextures(mats, images, textures, imageKeys), zipTex = pruned.zipTex;
             images = pruned.images; textures = pruned.textures;
+            const samplers = pruned.samplers;
             // glTF forbids empty arrays (validator: EMPTY_ENTITY), so texture-less models omit these.
             if (images.length) gltf.images = images;
             if (textures.length) gltf.textures = textures;
+            if (samplers.length) gltf.samplers = samplers;
             if (gltfSkins.length) gltf.skins = gltfSkins;
             if (animations) gltf.animations = animations;
 
