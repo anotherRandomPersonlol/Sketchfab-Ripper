@@ -51,7 +51,7 @@ function checkIssue({ title, body, latest }) {
     // Model link
     const link = s['model link'] || '';
     if (!/sketchfab\.com\/(3d-models|models)\//i.test(link)) {
-        notes.push('no sketchfab model link, i need it to test the same model');
+        notes.push('no sketchfab model link, its needed to test the same model');
         add.push('needs-model-link');
     } else {
         remove.push('needs-model-link');
@@ -60,7 +60,7 @@ function checkIssue({ title, body, latest }) {
     // Script version
     const ver = (/(\d+\.\d+(?:\.\d+)?)/.exec(s['script version'] || '') || [])[1];
     if (latest && ver && cmpVersion(ver, latest) < 0) {
-        notes.push(`you are on ${ver}, the newest is ${latest}. update first (Tampermonkey > Check for userscript updates), it might already be fixed`);
+        notes.push(`you are on ${ver}, the newest is ${latest}. Update first through script manager and a "Check for userscript updates" feature or update manually, it might already be fixed`);
     }
 
     // Console log
@@ -68,11 +68,11 @@ function checkIssue({ title, body, latest }) {
     const ripper = (log.match(/\[Ripper\]/g) || []).length;
     let logOk = false;
     if (!log) {
-        notes.push('the console log is empty. open the console (F12 > Console), type `[Ripper]` in the filter box, export again and paste all the lines');
+        notes.push('the console log is empty. open the console through F12, Console tab then type `[Ripper]` in the filter box, export again and paste all the lines');
     } else if (!ripper) {
         notes.push(/error/i.test(log)
-            ? 'the log only has errors in it, not the `[Ripper]` lines. those show what the script found in the model, so type `[Ripper]` in the console filter and paste everything from `[Ripper] init` to `export done`'
-            : 'the log has no `[Ripper]` lines. type `[Ripper]` in the console filter, export again and paste everything from `[Ripper] init` to `export done`');
+            ? 'the log only has errors in it, not the `[Ripper]` lines. Those show what the script found in the model, so type `[Ripper]` in the console filter and paste everything from `[Ripper] init` to `export done`'
+            : 'the log has no `[Ripper]` lines. Type `[Ripper]` in the console filter, export again and paste everything from `[Ripper] init` to `export done`');
     } else if (!/\[Ripper\] export (started|done|failed)/.test(log) && !/freeze|crash|panel/i.test(s['problem area'] || '')) {
         // A freeze or a panel problem can happen before any export, so no export lines are needed there.
         notes.push('the log stops before the export. keep the console open while you export, so the export lines are in it too');
