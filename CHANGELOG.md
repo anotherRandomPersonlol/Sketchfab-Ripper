@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.7.7
 
 ### Fixed
 - **With the script on, the viewer showed some textures at a lower resolution** (issue #10, Goblins). The script chooses which image variant the viewer loads, and it picked by file size in bytes. Pixel-art originals (for example from Blockbench) are tiny files, so a 32x32 variant won. The script now picks by pixel size and never gives the viewer a smaller image than the one it asked for.
