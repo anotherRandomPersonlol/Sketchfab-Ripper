@@ -1,0 +1,33 @@
+# Closes issues that wait for the reporter and get no answer.
+# Only issues with the label "awaiting response" are checked. Add that label after a
+# "should be fixed in vX" or "can you send the log" reply. Any new comment resets the timer.
+# After 14 days without activity the issue gets the label "stale" and a comment.
+# After 7 more days it is closed as "not planned". Pull requests are not touched.
+name: Stale issues
+
+on:
+  schedule:
+    - cron: '17 6 * * *'   # every day, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          only-labels: 'awaiting response'
+          days-before-stale: 14
+          days-before-close: 7
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          stale-issue-label: 'stale'
+          close-issue-reason: 'not_planned'
+          stale-issue-message: >
+            No answer for 14 days. This issue closes in 7 days.
+            Add a comment if the problem is still there.
+          close-issue-message: >
+            Closed because there was no answer. Open a new issue if the problem comes back.
