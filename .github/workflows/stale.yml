@@ -27,7 +27,7 @@ jobs:
           stale-issue-label: 'stale'
           close-issue-reason: 'not_planned'
           stale-issue-message: >
-            No answer for 14 days. This issue closes in 7 days.
+            No answer or comment found in 14 days. This issue closes in 7 days.
             Add a comment if the problem is still there.
           close-issue-message: >
             Closed because there was no answer. Open a new issue if the problem comes back.
