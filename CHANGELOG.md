@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Two GitHub workflows for issues. **Issue check**: a new bug report gets one comment that lists what is missing (the full `[Ripper]` log, the model link, a real title, the newest version, screenshots for problems you can see), and the comment updates when the reporter edits the issue. **Stale issues**: an issue with the label `awaiting response` closes after 14 + 7 days without an answer.
+
 ## v1.7.7
 
 ### Fixed
