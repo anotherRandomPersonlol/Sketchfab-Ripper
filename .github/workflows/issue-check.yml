@@ -41,7 +41,7 @@ jobs:
             const mine = comments.find((c) => c.user.type === 'Bot' && c.body.includes(MARK));
 
             if (notes.length) {
-              const body = `${MARK}\na few things missing from the report:\n\n${notes.map((n) => '- ' + n).join('\n')}\n\nedit the issue to add them, this comment updates by itself`;
+              const body = `${MARK}\na few things missing in the issue:\n\n${notes.map((n) => '- ' + n).join('\n')}\n\nedit the issue to add them, this comment updates by itself`;
               if (mine) await github.rest.issues.updateComment({ ...repo, comment_id: mine.id, body });
               else if (context.payload.action === 'opened') await github.rest.issues.createComment({ ...repo, issue_number: issue.number, body });
             } else if (mine) {
