@@ -16,25 +16,26 @@ Sketchfab Ripper is a userscript for Tampermonkey. It exports the model that the
 
 ## Features
 
-- GLB export with skeleton and skinning: bone names, parents and bind pose.
-- FBX export (binary FBX 7.4) of the same scene: skeleton, skin, all recorded clips, morph targets (shape keys), vertex colors and materials.
-- Animation recording: one full loop of the active clip, or all clips of a multi-clip model.
-- Animation of unskinned parts and of morph target weights.
-- PBR textures: base color, normal, metallic-roughness, emission, occlusion, opacity and alpha mask (cutout).
-- Material values for models without textures: base color, metalness, roughness, emission and opacity.
+- GLB export
+- FBX export (binary FBX 7.4)
+- Features in export: skeleton, skinning, bones, animation, morph targets/shapekeys, vertex colors, materials. More below
+- Animation recording: Single clip or all clips
+- Animation of unskinned parts and of morph target weights
+- PBR textures
+- Material values for models without textures
 - Vertex colors, multiple primitives in one mesh, triangle strips and fans.
-- Single-sided and double-sided materials, the same as in the viewer.
-- Bones with non-uniform scale and shear, exported without data loss.
-- Progress bars for recording and export: the current stage and the progress in that stage.
+- Single-sided and double-sided materials
+- Bones with non-uniform scale and shear
+- Progress bars for recording and export, Current stage and the progress
 - The panel in English, Polish, Russian, Japanese, Korean, Spanish, Portuguese (Brazil), German, French and Simplified Chinese. If a text is wrong in your language, [report it](https://github.com/anotherRandomPersonlol/Sketchfab-Ripper/issues/new?template=translation.yml).
-- A settings panel (gear icon) that keeps your settings.
+- A settings panel (gear icon)
 
 ## Requirements
 
-- A desktop browser, for example Chrome, Brave, Edge or Firefox.
+- A browser, for example Chrome, Brave, Edge or Firefox.
 - [Tampermonkey](https://www.tampermonkey.net/) or a compatible userscript manager.
 
-Tested with Tampermonkey (Chrome) and Violentmonkey (Firefox). The script must run in the page itself, not in an isolated sandbox. Greasemonkey 4 runs scripts only in a sandbox, so the script does not work with it. In Chrome and other Chromium browsers, also turn on **Allow User Scripts** for Tampermonkey (Extensions > Tampermonkey > Details). Without it, the panel does not show.
+Tested with Tampermonkey (Chrome) and Violentmonkey (Firefox). The script must run in the page itself, not in an isolated sandbox. Greasemonkey 4 runs scripts only in a sandbox, so the script does not work with it. In Chrome and other Chromium browsers, turn on **Allow User Scripts** for Tampermonkey (Extensions > Tampermonkey > Details). Panel won't show if its not on
 
 ## Install
 
@@ -58,9 +59,9 @@ If the install page does not open:
 ## Export a model
 
 1. Open a model page on Sketchfab.
-2. Wait until the model is fully visible and the **MODEL RIPPER** panel shows (top right).
+2. Wait until the model is fully visible and the **MODEL RIPPER** panel shows (in viewer to the right).
 3. If the model has animation, do one of these steps:
-   - To record the active clip, click **RECORD SINGLE CLIP**. The script records one full loop and stops.
+   - To record the selected clip, click **RECORD SINGLE CLIP**. The script records one full loop and stops.
    - To record all clips, click **RECORD ALL CLIPS**.
 4. Wait until the recording stops. The progress bars show how far it is.
 5. Under **Download**, click **GLB** or **FBX**.
@@ -77,7 +78,7 @@ If you do not record, the export contains the model in its current pose.
 
 Click the gear icon in the panel. Settings are saved between visits. Hover over a setting name to see what it does.
 
-![The panel before and after the UI update: separate GLB and FBX buttons, grouped sections, and a scrollable settings list](docs/images/ui-update.png)
+![The panel before and after the UI update: separate GLB and FBX buttons, grouped sections, a scrollable settings list](docs/images/ui-update.png)
 
 | Setting | Default | What it does |
 |---|---|---|
