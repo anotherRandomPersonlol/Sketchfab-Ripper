@@ -1,0 +1,38 @@
+# Manual only (Actions > Replace release files > Run workflow).
+# Replaces the userscript file of every GitHub release with the current main version plus the
+# update links (tools/release/add-update-urls.sh), and puts a note at the top of each older
+# release. Use it after a publishing bug left installs from release links without updates.
+# The download count of each replaced file starts again at 0.
+name: Replace release files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Replace the files and add the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          bash tools/release/add-update-urls.sh src/Sketchfab-ripper.user.js dist/Sketchfab-ripper.user.js
+          v=$(grep -m1 -E '^// @version' src/Sketchfab-ripper.user.js | awk '{print $3}')
+          note="> **Update fix (December 2026):** the attached file was replaced with v${v}. A bug in how the script was published meant that installs from this release link never updated. The new file updates to the newest release by itself. The original code of this version is in the source code archives below."
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            gh release upload "$tag" dist/Sketchfab-ripper.user.js --clobber
+            if [ "$tag" != "v$v" ]; then
+              body=$(gh release view "$tag" --json body --jq .body)
+              case "$body" in
+                *"Update fix (December 2026)"*) ;;
+                *) printf '%s\n\n%s\n' "$note" "$body" > notes.md; gh release edit "$tag" --notes-file notes.md ;;
+              esac
+            fi
+            echo "done: $tag"
+          done
