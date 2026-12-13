@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- **Installs from a GitHub release link never updated.** A userscript manager checks the exact link that the script was installed from, so an install from the v1.7.0 release file kept checking the v1.7.0 file. The release file now has `@updateURL` and `@downloadURL` that point to the newest release. The files of the old releases were replaced with v1.7.7 plus these links, so those installs update once and then follow new releases. The file on main and the Greasy Fork version have no change.
+
 ### Added
 - Two GitHub workflows for issues. **Issue check**: a new bug report gets one comment that lists what is missing (the full `[Ripper]` log, the model link, a real title, the newest version, screenshots for problems you can see), and the comment updates when the reporter edits the issue. **Stale issues**: an issue with the label `awaiting response` closes after 14 + 7 days without an answer.
 

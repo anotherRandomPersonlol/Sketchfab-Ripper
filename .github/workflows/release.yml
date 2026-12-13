@@ -53,6 +53,17 @@ jobs:
           fi
           cat notes.md
 
+      # The release file gets @updateURL and @downloadURL that point to the newest release file.
+      # Without them, a userscript manager checks the exact link it was installed from, so an
+      # install from an old release link never updates. The file on main stays without them
+      # (Greasy Fork syncs from main and sets its own update links).
+      - name: Add the update links to the release file
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir -p dist
+          bash tools/release/add-update-urls.sh src/Sketchfab-ripper.user.js dist/Sketchfab-ripper.user.js
+          grep -E '^// @(updateURL|downloadURL)' dist/Sketchfab-ripper.user.js
+
       - name: Create the release
         if: steps.check.outputs.skip != 'true'
         env:
@@ -62,4 +73,4 @@ jobs:
             --target "${{ github.sha }}" \
             --title "v${{ steps.ver.outputs.version }}" \
             --notes-file notes.md \
-            src/Sketchfab-ripper.user.js
+            dist/Sketchfab-ripper.user.js
