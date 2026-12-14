@@ -463,7 +463,7 @@ def test_bundle_patch_log_has_timing(ripper):
         if line:
             break
         r.page.wait_for_timeout(100)
-    assert line and re.search(r'\(download \d+\.\d s, \d+\.\d MB\)', line), line
+    assert line and re.search(r'\(download \d+\.\d s, \d+\.\d MB\)', line), r.logs
 
 
 def test_default_settings(ripper):
