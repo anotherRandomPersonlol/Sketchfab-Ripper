@@ -101,6 +101,27 @@ class Ripper:
             res['gltf'] = json.loads(res['glb'][20:20 + jl])
         return res
 
+    def file_bytes(self, prefix):
+        """Bytes of the first file in the saved zip whose path starts with prefix (None if missing)."""
+        data = self.page.evaluate("""async (prefix) => {
+            const z = await JSZip.loadAsync(window.__saved[0]);
+            const n = Object.keys(z.files).find((f) => f.startsWith(prefix));
+            return n ? Array.from(await z.files[n].async('uint8array')) : null; }""", prefix)
+        return None if data is None else bytes(data)
+
+    def export_with(self, during_js, fmt='glb', delay_ms=400, timeout_s=20):
+        """Like export(), but runs during_js in the page delay_ms after the click (while the export waits)."""
+        orig = self.page.click
+        def click(sel):
+            orig(sel)
+            self.page.wait_for_timeout(delay_ms)
+            self.page.evaluate(during_js)
+        self.page.click = click
+        try:
+            return self.export(fmt, timeout_s)
+        finally:
+            self.page.click = orig
+
     def errors(self):
         return [l for l in self.logs if l.startswith('PAGEERROR') or 'export failed' in l]
 

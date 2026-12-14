@@ -35,3 +35,12 @@ python -m pytest tests
 | `test_sandbox_leaves_viewer_alone` | In a sandboxed userscript manager the script does not patch the viewer, and the panel shows the sandbox message. |
 
 To add a test: build the mock objects in a scene function (see the existing ones), export, and assert on `res['gltf']`.
+
+## Mutation check
+
+`tools/mutation/run.py` breaks one behavior of the script at a time and runs the tests against each broken copy. Every entry must make a test fail. An entry that shows "SURVIVED" means that no test noticed the break. When you add a feature or a test, add an entry for it.
+
+```
+python3 tools/mutation/run.py                    # all entries (several minutes)
+python3 tools/mutation/run.py draw_offset_ignored  # one entry
+```

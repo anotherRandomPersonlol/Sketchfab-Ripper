@@ -1,7 +1,23 @@
 """Export tests on mock viewer data. Run from the repo root: python -m pytest tests"""
 import json
+import re
+import struct
 import pytest
 from conftest import validate, world_bounds
+
+
+def read_accessor(glb, g, ai):
+    """Values of accessor ai from the GLB binary chunk: a list of ints (SCALAR) or tuples (VECn)."""
+    jl = struct.unpack_from('<I', glb, 12)[0]
+    b0 = 20 + jl + 8
+    a = g['accessors'][ai]; bv = g['bufferViews'][a['bufferView']]
+    fmt = {5120: 'b', 5121: 'B', 5122: 'h', 5123: 'H', 5125: 'I', 5126: 'f'}[a['componentType']]
+    n = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
+    size = struct.calcsize(fmt) * n
+    stride = bv.get('byteStride') or size
+    base = b0 + bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+    out = [struct.unpack_from('<' + fmt * n, glb, base + i * stride) for i in range(a['count'])]
+    return [v[0] for v in out] if n == 1 else out
 
 I = '[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]'
 
@@ -280,6 +296,18 @@ def test_shared_index_buffer_draw_ranges(ripper):
     g = res['gltf']
     tris = [g['accessors'][m['primitives'][0]['indices']]['count'] // 3 for m in g['meshes']]
     assert tris == [2, 2], f'each object has only its own quad, no bridge to the other one; got {tris}'
+    # The right quad, not only the right count: QuadA is at x 0..1, QuadB at x 10..11. Each mesh
+    # still carries the whole shared vertex list, so read the vertices that its indices use.
+    xs = {}
+    for nd in g['nodes']:
+        if 'mesh' in nd:
+            pr = g['meshes'][nd['mesh']]['primitives'][0]
+            idx = read_accessor(res['glb'], g, pr['indices'])
+            pos = read_accessor(res['glb'], g, pr['attributes']['POSITION'])
+            used = [pos[i][0] for i in idx]
+            xs[nd['name']] = (min(used), max(used))
+    got = sorted(xs.values())
+    assert got == [(0, 1), (10, 11)], f'each object must draw its own vertices; got {xs}'
     assert any('shared index buffer' in l for l in r.logs)
 
 
@@ -298,6 +326,18 @@ def test_variant_choice_never_smaller(ripper, base_url):
     assert got.endswith('skin_128.png'), got
 
 
+def test_variant_guard_keeps_requested_image(ripper):
+    """When the image the viewer asks for cannot be picked (here: not a power of two), the hook keeps it
+    and does not swap in a smaller variant that can be picked."""
+    r = ripper()
+    got = r.page.evaluate("""() => {
+      const model = { attributes: { name: 'atlas.png', images: [
+        { url: 'https://x/atlas_300.png', width: 300, height: 300, size: 5000, pk: 1, options: { format: 'RGB' } },
+        { url: 'https://x/atlas_64.png',  width: 64,  height: 64,  size: 9000, pk: 1, options: { format: 'RGB' } } ] } };
+      return window.drawhookcanvas({ url: 'https://x/atlas_300.png', width: 300, height: 300, options: { format: 'RGB' } }, model).url; }""")
+    assert got.endswith('atlas_300.png'), got
+
+
 def test_nearest_filter_sampler(ripper, base_url):
     """A texture with NEAREST filtering in the viewer gets a NEAREST glTF sampler."""
     r = ripper()
@@ -314,29 +354,119 @@ def test_nearest_filter_sampler(ripper, base_url):
 
 
 # ====================================================================
-# Texture readback is encoded in idle time (slow computers)
+# Texture readback and downloads in idle time (slow computers)
 # ====================================================================
-def test_readback_encoded_lazily_and_exported(ripper):
-    """A keyed texture read back while the model loads is encoded later (idle time or export),
-    and the export still has its file."""
+# A 16x16 readback: the first 8 GL rows (the bottom half of the image) are red, the rest blue.
+# (16 px so that JPEG blocks do not blend the two halves.)
+# READBACK(url) registers a keyed texture, reads it back and adds a mesh that uses it.
+NO_IDLE = 'window.requestIdleCallback = () => 0;'   # idle time never comes: only the export can finish the work
+READBACK = """(url) => {
+  window._anyAnchorsMatched = true;
+  const model = { attributes: { name: 'Keyed.png', images: [ { url, width: 16, height: 16, size: 100, pk: 7, options: { format: 'RGBA' } } ] } };
+  window.drawhookcanvas({ url, width: 16, height: 16, options: { format: 'RGBA' } }, model);
+  window.__readback = () => window.drawhookimg({ RGBA: 6408, UNSIGNED_BYTE: 5121, readPixels: (x, y, w, h, f, t, out) => {
+      for (let i = 0; i < out.length; i += 4) { const bottom = i < w * 4 * (h / 2); out.set(bottom ? [255, 0, 0, 255] : [0, 0, 255, 255], i); } } },
+    [0, 0, 0, 0, 0, { currentSrc: url, width: 16, height: 16 }]);
+  const I = [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  const root = { _name: 'Scene - RootModel', matrix: I, _parents: [] };
+  const tex = { _channels: ['AlbedoPBR'], _packedTextures: { AlbedoPBR: { texture: { _image: { _url: url } } } } };
+  const mm = { attributes: { channels: { AlbedoPBR: { attributes: { enable: true, factor: 1, color: [1,1,1] } } } } };
+  const holder = { _name: 'M', matrix: I, _parents: [root], stateset: { _attributeArray: [{ _object: { _materialModel: mm, _channelMapping: { AlbedoPBR: 0 } } }], _textureAttributeArrayList: [[{ _object: tex }]] } };
+  window.attachbody({ _name: 'M', matrix: I, _parents: [holder],
+    _attributes: { Vertex: { _elements: new Float32Array([0,0,0,1,0,0,0,1,0]) }, Normal: { _elements: new Float32Array([0,0,1,0,0,1,0,0,1]) }, TexCoord0: { _elements: new Float32Array([0,0,1,0,0,1]) } },
+    _primitives: [{ mode: 4, indices: { _elements: new Uint16Array([0,1,2]) } }] }); }"""
+
+
+def _pixels(data):
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(data)).convert('RGBA')
+    return im, im.getpixel((0, 0)), im.getpixel((0, im.height - 1))
+
+
+@pytest.mark.parametrize('ext,magic', [('png', b'\x89PNG'), ('jpg', b'\xff\xd8')])
+def test_readback_file_and_orientation(ripper, ext, magic):
+    """The read-back texture is in the export, in the format of its URL, and upright: GL rows start at
+    the bottom, so the image must be flipped (red row at the bottom, not the top)."""
     r = ripper()
-    r.page.evaluate("""() => {
-      window._anyAnchorsMatched = true;
-      const url = 'https://media.sketchfab.com/x/keyed_tex.png';
-      const model = { attributes: { name: 'Keyed.png', images: [ { url, width: 4, height: 4, size: 100, pk: 7, options: { format: 'RGBA' } } ] } };
-      window.drawhookcanvas({ url, width: 4, height: 4, options: { format: 'RGBA' } }, model);
-      const gl = { RGBA: 6408, UNSIGNED_BYTE: 5121, readPixels: (x, y, w, h, f, t, out) => out.fill(200) };
-      window.drawhookimg(gl, [0, 0, 0, 0, 0, { currentSrc: url, width: 4, height: 4 }]);
-      const I = [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
-      const root = { _name: 'Scene - RootModel', matrix: I, _parents: [] };
-      const tex = { _channels: ['AlbedoPBR'], _packedTextures: { AlbedoPBR: { texture: { _image: { _url: url } } } } };
-      const mm = { attributes: { channels: { AlbedoPBR: { attributes: { enable: true, factor: 1, color: [1,1,1] } } } } };
-      const holder = { _name: 'M', matrix: I, _parents: [root], stateset: { _attributeArray: [{ _object: { _materialModel: mm, _channelMapping: { AlbedoPBR: 0 } } }], _textureAttributeArrayList: [[{ _object: tex }]] } };
-      window.attachbody({ _name: 'M', matrix: I, _parents: [holder],
-        _attributes: { Vertex: { _elements: new Float32Array([0,0,0,1,0,0,0,1,0]) }, Normal: { _elements: new Float32Array([0,0,1,0,0,1,0,0,1]) }, TexCoord0: { _elements: new Float32Array([0,0,1,0,0,1]) } },
-        _primitives: [{ mode: 4, indices: { _elements: new Uint16Array([0,1,2]) } }] }); }""")
-    r.page.wait_for_timeout(300)
+    r.page.evaluate(f'({READBACK})("https://media.sketchfab.com/x/keyed_tex.{ext}")')
+    r.page.evaluate('window.__readback()')
+    r.page.wait_for_timeout(500)
+    res = r.export()
+    ok(res, r)
+    data = r.file_bytes('textures/Keyed')
+    assert data is not None, res['files']
+    assert any(f == f'textures/Keyed.{ext}' for f in res['files']), res['files']
+    assert data.startswith(magic), data[:4]
+    im, top, bottom = _pixels(data)
+    assert im.size == (16, 16)
+    assert top[2] > 200 and top[0] < 60, f'top row must be blue (image flipped), got {top}'
+    assert bottom[0] > 200 and bottom[2] < 60, f'bottom row must be red, got {bottom}'
+    assert 'baseColorTexture' in res['gltf']['materials'][0]['pbrMetallicRoughness']
+
+
+def test_readback_waits_for_idle_then_export_encodes_it(ripper):
+    """With no idle time, nothing is encoded before the export, and the export still writes the file."""
+    r = ripper(extra_stub=NO_IDLE + "window.__blobs = 0; const tb = HTMLCanvasElement.prototype.toBlob;"
+               "HTMLCanvasElement.prototype.toBlob = function (...a) { window.__blobs++; return tb.apply(this, a); };")
+    r.page.evaluate(f'({READBACK})("https://media.sketchfab.com/x/keyed_tex.png")')
+    r.page.evaluate('window.__readback()')
+    r.page.wait_for_timeout(800)
+    assert r.page.evaluate('window.__blobs') == 0, 'the readback must not be encoded during loading without idle time'
     res = r.export()
     ok(res, r)
     assert any(f.startswith('textures/Keyed') for f in res['files']), res['files']
-    assert 'baseColorTexture' in res['gltf']['materials'][0]['pbrMetallicRoughness']
+    assert any('waiting texture job' in l for l in r.logs), 'the export runs the waiting job'
+
+
+def test_readback_during_export_is_in_the_file(ripper):
+    """A texture that the viewer reads back while the export waits for textures, with slow encoding
+    (toBlob takes 2 s), is still in the file: the texture wait counts a texture as captured only
+    when its file exists (textureReadiness uses _blobForUrl), not when the pixels were read."""
+    r = ripper(extra_stub="const tb = HTMLCanvasElement.prototype.toBlob;"
+               "HTMLCanvasElement.prototype.toBlob = function (cb, ...a) { return tb.call(this, (b) => setTimeout(() => cb(b), 2000), ...a); };")
+    r.page.evaluate(f'({READBACK})("https://media.sketchfab.com/x/keyed_tex.png")')
+    res = r.export_with('window.__readback()')
+    ok(res, r)
+    assert any(f.startswith('textures/Keyed') for f in res['files']), res['files']
+    assert not any('texture file missing' in l for l in r.logs), [l for l in r.logs if 'missing' in l]
+
+
+def test_plain_download_waits_for_idle(ripper, base_url):
+    """With no idle time, a plain texture is not downloaded while the model loads; the export downloads it."""
+    r = ripper(extra_stub=NO_IDLE)
+    r.page.evaluate(f'([B, a]) => ({TEX_SCENE})(B, a)', [base_url + '/tex/', False])
+    r.page.wait_for_timeout(800)
+    assert not any('/tex/arch' in u for u in r.requests), [u for u in r.requests if '/tex/' in u]
+    res = r.export()
+    ok(res, r)
+    assert any('arch_orig.png' in u for u in r.requests)
+    assert any(f.startswith('textures/') for f in res['files'])
+
+
+def test_plain_download_starts_in_idle_time(ripper, base_url):
+    """With idle time, the plain texture is downloaded before any export."""
+    r = ripper()
+    r.page.evaluate(f'([B, a]) => ({TEX_SCENE})(B, a)', [base_url + '/tex/', False])
+    r.page.wait_for_timeout(1500)
+    assert any('arch_orig.png' in u for u in r.requests), [u for u in r.requests if '/tex/' in u]
+
+
+# ====================================================================
+# Defaults and log lines that bug reports depend on
+# ====================================================================
+def test_bundle_patch_log_has_timing(ripper):
+    r = ripper()
+    line = next((l for l in r.logs if l.startswith('[Ripper] patched')), None)
+    assert line and re.search(r'\(download \d+\.\d s, \d+\.\d MB\)', line), line
+
+
+def test_default_settings(ripper):
+    """With no saved config, "drop strip slivers" is off (the default since 1.7.6)."""
+    r = ripper()
+    cfg = r.page.evaluate("""() => { const out = {};
+      document.querySelectorAll('#ripperPanel input[type=checkbox], input[type=checkbox]').forEach((c) => {
+        const row = c.closest('label,div'); if (row) out[row.textContent.trim().toLowerCase()] = c.checked; });
+      return out; }""")
+    sl = [v for k, v in cfg.items() if 'sliver' in k]
+    assert sl == [False], cfg
