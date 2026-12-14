@@ -1874,7 +1874,7 @@
     }
     function fetchPlainTexture(key, ent) {
         const im = largestPlainImage(ent);
-        return fetch(im.url, { credentials: 'omit' })
+        return fetch(im.url, { credentials: 'omit', priority: 'low' })
             .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
             .then((blob) => {
                 if (ent.dataURL) return;   // the readback was first
@@ -1946,12 +1946,73 @@
                 ent.chosen = obr;
                 ent.texPk = imagemodel.attributes.pk;
                 if (imagemodel.attributes.images.some((im) => im && Object.prototype.hasOwnProperty.call(im, 'pk'))) _pkFieldSeen = true;
-                if (!ent.fetching && !ent.dataURL && isPlainImage(ent, obr)) ent.fetching = fetchPlainTexture(url_image, ent);
+                // Downloaded in idle time while the model loads; the export starts any that are still waiting.
+                if (!ent.fetching && !ent.queued && !ent.dataURL && isPlainImage(ent, obr)) {
+                    ent.queued = true;
+                    queueIdle(() => {
+                        if (!ent.fetching && !ent.dataURL && isPlainImage(ent, ent.chosen)) ent.fetching = fetchPlainTexture(url_image, ent);
+                        return ent.fetching;
+                    });
+                }
                 return obr;
             }
         } catch (e2) { warn('drawhookcanvas', e2.message); }
         return e;
     };
+
+    // ====================================================================
+    // Idle work (texture encoding and direct downloads)
+    // ====================================================================
+    // Work that the viewer does not need runs one job at a time when the browser is idle, so the
+    // page stays responsive while the model loads on a slow computer. The export runs everything
+    // that is still waiting (flushIdleWork) before it builds the file.
+    const _idleJobs = [];
+    const _inFlight = new Set();   // encodings started during an export (not queued)
+    let _idleBusy = false;
+    function queueIdle(fn) {
+        _idleJobs.push(fn);
+        if (!_idleBusy) { _idleBusy = true; nextIdle(); }
+    }
+    function nextIdle() {
+        if (!_idleJobs.length) { _idleBusy = false; return; }
+        const run = () => {
+            const fn = _idleJobs.shift();
+            Promise.resolve().then(fn).catch((e) => warn('idle job', e.message)).then(nextIdle);
+        };
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 3000 });
+        else setTimeout(run, 50);
+    }
+    function flushIdleWork() {
+        const jobs = _idleJobs.splice(0);
+        if (jobs.length) log(`export: running ${jobs.length} waiting texture job(s) now`);
+        return Promise.all(jobs.map((fn) => Promise.resolve().then(fn).catch((e) => warn('idle job', e.message)))
+            .concat(Array.from(_inFlight)));
+    }
+
+    // Flip the read-back pixels (GL rows start at the bottom) and encode them as PNG or JPEG.
+    function encodeReadback(url, data, width, height) {
+        const ent = saveimagecache2[url];
+        const hh = height / 2 | 0, bpr = width * 4, temp = new Uint8Array(width * 4);
+        for (let y = 0; y < hh; ++y) {
+            const t0 = y * bpr, b0 = (height - y - 1) * bpr;
+            temp.set(data.subarray(t0, t0 + bpr));
+            data.copyWithin(t0, b0, b0 + bpr);
+            data.set(temp, b0);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        const id = ctx.createImageData(width, height);
+        id.data.set(data);
+        ctx.putImageData(id, 0, 0);
+        const isJpeg = /\.(jpe?g)(?:\?|$)/i.test(url);
+        const mime   = isJpeg ? 'image/jpeg' : 'image/png';
+        const q      = isJpeg ? 0.92 : undefined;
+        const name   = ent.name + ent.fileExt;
+        return new Promise((resolve) => {
+            canvas.toBlob((b) => { if (!ent.direct) objects[name] = b; canvas.width = 0; resolve(); }, mime, q);
+        });
+    }
 
     window.drawhookimg = (gl, t) => {
         try {
@@ -1959,29 +2020,17 @@
             const url = t[5].currentSrc, width = t[5].width, height = t[5].height;
             if (!saveimagecache2[url]) return;
             if (saveimagecache2[url].dataURL) return;
+            // The readback must happen now, in the viewer's render pass. The flip and the encoding
+            // wait for idle time (or run at once during an export).
             const data = new Uint8Array(width * height * 4);
             gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
-            const hh = height / 2 | 0, bpr = width * 4, temp = new Uint8Array(width * 4);
-            for (let y = 0; y < hh; ++y) {
-                const t0 = y * bpr, b0 = (height - y - 1) * bpr;
-                temp.set(data.subarray(t0, t0 + bpr));
-                data.copyWithin(t0, b0, b0 + bpr);
-                data.set(temp, b0);
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width; canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            const id = ctx.createImageData(width, height);
-            id.data.set(data);
-            ctx.putImageData(id, 0, 0);
-            const isJpeg = /\.(jpe?g)(?:\?|$)/i.test(url);
-            const mime   = isJpeg ? 'image/jpeg' : 'image/png';
-            const ext    = isJpeg ? '.jpg' : '.png';
-            const q      = isJpeg ? 0.92 : undefined;
-            const name   = saveimagecache2[url].name + ext;
+            const ext = /\.(jpe?g)(?:\?|$)/i.test(url) ? '.jpg' : '.png';
             saveimagecache2[url].fileExt = ext;
-            saveimagecache2[url].dataURL = true;   // capture flag only (a base64 copy was never read)
-            canvas.toBlob((b) => { objects[name] = b; canvas.width = 0; }, mime, q);
+            saveimagecache2[url].dataURL = true;   // captured: no second readback (the file comes from encodeReadback)
+            if (_exporting) {
+                const pr = encodeReadback(url, data, width, height);
+                _inFlight.add(pr); pr.then(() => _inFlight.delete(pr));
+            } else queueIdle(() => encodeReadback(url, data, width, height));
         } catch (e) { warn('drawhookimg', e.message); }
     };
 
@@ -5032,11 +5081,12 @@
             : ['stage_textures', 'stage_merge', 'stage_build', 'stage_zip'];
         const stage = (k) => progStage(k + 1, stages.length, i18n(stages[k]));
         stage(0);
-        fetchPlainTextures().then(() => waitForTextures((got, total, left) => {
+        flushIdleWork().then(() => fetchPlainTextures()).then(() => waitForTextures((got, total, left) => {
             if (!total) progSub(1, i18n('pr_no_textures'));
             else if (got >= total) progSub(1, i18n('pr_all_captured', { n: total }));
             else progSub(got / total, i18n('pr_captured_wait', { got, total, s: Math.ceil(left) }));
         }))
+            .then(() => flushIdleWork())   // readbacks that came in during the wait
             .then(() => fetchAnnotations())
             .then(() => {
                 stage(1);
@@ -6706,7 +6756,10 @@
         if (patchedSrc[src]) { warn('bundle already patched, dropping duplicate:', src.split('/').pop()); e.preventDefault(); return; }
         patchedSrc[src] = true;
 
+        // The download is synchronous: the patched copy must run in the same place as the original
+        // script. The page cannot respond until it ends, so its time goes into the log.
         let js = '';
+        const tFetch = performance.now();
         try {
             const req = new XMLHttpRequest();
             req.open('GET', src, false);
@@ -6747,7 +6800,8 @@
             applied.forEach((id) => { _patchesApplied[id] = true; });
             window._anyAnchorsMatched = true;
             try { sessionStorage.removeItem('ripper_reloaded'); } catch (e) {}
-            log('patched', src.split('/').pop(), '→', applied.join(','));
+            log('patched', src.split('/').pop(), '→', applied.join(','),
+                `(download ${((performance.now() - tFetch) / 1000).toFixed(1)} s, ${(js.length / 1048576).toFixed(1)} MB)`);
         }
 
         // The sentinel at the end proves the patched copy ran to the end. An inline

@@ -311,3 +311,32 @@ def test_nearest_filter_sampler(ripper, base_url):
     tex = g['textures'][g['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']]
     assert 'sampler' in tex, g.get('textures')
     assert g['samplers'][tex['sampler']]['magFilter'] == 9728
+
+
+# ====================================================================
+# Texture readback is encoded in idle time (slow computers)
+# ====================================================================
+def test_readback_encoded_lazily_and_exported(ripper):
+    """A keyed texture read back while the model loads is encoded later (idle time or export),
+    and the export still has its file."""
+    r = ripper()
+    r.page.evaluate("""() => {
+      window._anyAnchorsMatched = true;
+      const url = 'https://media.sketchfab.com/x/keyed_tex.png';
+      const model = { attributes: { name: 'Keyed.png', images: [ { url, width: 4, height: 4, size: 100, pk: 7, options: { format: 'RGBA' } } ] } };
+      window.drawhookcanvas({ url, width: 4, height: 4, options: { format: 'RGBA' } }, model);
+      const gl = { RGBA: 6408, UNSIGNED_BYTE: 5121, readPixels: (x, y, w, h, f, t, out) => out.fill(200) };
+      window.drawhookimg(gl, [0, 0, 0, 0, 0, { currentSrc: url, width: 4, height: 4 }]);
+      const I = [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+      const root = { _name: 'Scene - RootModel', matrix: I, _parents: [] };
+      const tex = { _channels: ['AlbedoPBR'], _packedTextures: { AlbedoPBR: { texture: { _image: { _url: url } } } } };
+      const mm = { attributes: { channels: { AlbedoPBR: { attributes: { enable: true, factor: 1, color: [1,1,1] } } } } };
+      const holder = { _name: 'M', matrix: I, _parents: [root], stateset: { _attributeArray: [{ _object: { _materialModel: mm, _channelMapping: { AlbedoPBR: 0 } } }], _textureAttributeArrayList: [[{ _object: tex }]] } };
+      window.attachbody({ _name: 'M', matrix: I, _parents: [holder],
+        _attributes: { Vertex: { _elements: new Float32Array([0,0,0,1,0,0,0,1,0]) }, Normal: { _elements: new Float32Array([0,0,1,0,0,1,0,0,1]) }, TexCoord0: { _elements: new Float32Array([0,0,1,0,0,1]) } },
+        _primitives: [{ mode: 4, indices: { _elements: new Uint16Array([0,1,2]) } }] }); }""")
+    r.page.wait_for_timeout(300)
+    res = r.export()
+    ok(res, r)
+    assert any(f.startswith('textures/Keyed') for f in res['files']), res['files']
+    assert 'baseColorTexture' in res['gltf']['materials'][0]['pbrMetallicRoughness']
