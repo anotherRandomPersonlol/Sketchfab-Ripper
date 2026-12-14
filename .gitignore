@@ -81,6 +81,7 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
+!tests/harness/web/dist/
 .output
 
 # Gatsby files
