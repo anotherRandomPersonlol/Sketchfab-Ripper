@@ -457,7 +457,12 @@ def test_plain_download_starts_in_idle_time(ripper, base_url):
 # ====================================================================
 def test_bundle_patch_log_has_timing(ripper):
     r = ripper()
-    line = next((l for l in r.logs if l.startswith('[Ripper] patched')), None)
+    line = None
+    for _ in range(50):   # the line can come after the panel (seen in CI)
+        line = next((l for l in r.logs if l.startswith('[Ripper] patched')), None)
+        if line:
+            break
+        r.page.wait_for_timeout(100)
     assert line and re.search(r'\(download \d+\.\d s, \d+\.\d MB\)', line), line
 
 
