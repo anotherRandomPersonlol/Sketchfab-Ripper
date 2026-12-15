@@ -1,4 +1,5 @@
-# Checks the userscript on every push and pull request: syntax, then the export tests in tests/
+# Checks the userscript on every push and pull request: syntax, translations, the @require hashes
+# (cdnjs files still match the header), then the export tests in tests/
 # (mock viewer data, GLB and FBX export, glTF validator).
 name: Tests
 
@@ -32,6 +33,9 @@ jobs:
 
       - name: Translation check
         run: python tools/i18n/check_strings.py
+
+      - name: Library hash check
+        run: tools/release/check-require-hashes.sh src/Sketchfab-ripper.user.js
 
       - name: Install test tools
         run: |

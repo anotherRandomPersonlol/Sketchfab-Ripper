@@ -10,6 +10,7 @@
 - The log line `patched <bundle>.js` now shows how long the bundle download took and its size. The page waits for this download, so the line shows if the download causes the delay.
 
 ### Added
+- The two libraries that the script loads (JSZip, FileSaver) now have integrity hashes. If the file on the CDN changes, Tampermonkey does not load it, and Greasy Fork warns the author.
 - Greasy Fork now shows the tested browsers (`@compatible`): Chrome with Tampermonkey and Firefox with Violentmonkey.
 - Two GitHub workflows for issues. **Issue check**: a new bug report gets one comment that lists what is missing (the full `[Ripper]` log, the model link, a real title, the newest version, screenshots for problems you can see), and the comment updates when the reporter edits the issue. **Stale issues**: an issue with the label `awaiting response` closes after 14 + 7 days without an answer.
 
