@@ -23,6 +23,8 @@
 // @description:zh-CN 将 Sketchfab 模型下载为 GLB 或 FBX：骨骼、录制的动画片段、PBR 纹理、顶点颜色、形态键
 // @author       anotherRandomPersonlol
 // @license      MIT
+// @compatible   chrome Tested with Tampermonkey (turn on Allow User Scripts)
+// @compatible   firefox Tested with Violentmonkey (not Greasemonkey 4: it runs scripts only in a sandbox)
 // @icon         https://raw.githubusercontent.com/anotherRandomPersonlol/Sketchfab-Ripper/main/docs/icon64.png
 // @match        https://sketchfab.com/*
 // @match        https://www.sketchfab.com/*
