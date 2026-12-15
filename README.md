@@ -123,6 +123,8 @@ I exported these models with the script and opened them in Blender. The list gro
 - [FREE 1975 Porsche 911 (930) Turbo](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e)
 - [Simple rigged and animated character](https://sketchfab.com/3d-models/simple-rigged-and-animated-character-18ba27a4a60b4b70be6d80234ae62413)
 - [Goblins](https://sketchfab.com/3d-models/goblins-0e760d904ea3423da28ec3249edb269a) (pixel-art textures)
+- [Treehouse: Noob vs Pro vs God](https://sketchfab.com/3d-models/treehouse-noob-vs-pro-vs-god-49958dc685494402b7b9bb935c6c916f) (triangle strips)
+- [stl_binary](https://sketchfab.com/3d-models/stl-binary-cbe57ca94eea45b8926e4ee9f32bf2e2) (a binary STL upload)
 
 These models came from bug reports. Each issue has the problem and the fix:
 
