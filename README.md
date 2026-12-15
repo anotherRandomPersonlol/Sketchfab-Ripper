@@ -122,6 +122,16 @@ I exported these models with the script and opened them in Blender. The list gro
 - [Shiba](https://sketchfab.com/3d-models/shiba-faef9fe5ace445e7b2989d1c1ece361c)
 - [FREE 1975 Porsche 911 (930) Turbo](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e)
 - [Simple rigged and animated character](https://sketchfab.com/3d-models/simple-rigged-and-animated-character-18ba27a4a60b4b70be6d80234ae62413)
+- [Goblins](https://sketchfab.com/3d-models/goblins-0e760d904ea3423da28ec3249edb269a) (pixel-art textures)
+
+These models came from bug reports. Each issue has the problem and the fix:
+
+- [Goblins](https://sketchfab.com/3d-models/goblins-0e760d904ea3423da28ec3249edb269a): low-resolution and blurred textures ([#10](../../issues/10))
+- [Arrow Type](https://sketchfab.com/3d-models/arrow-type-8052b51af4314da095789a617ac7416c): broken shape from a shared index buffer ([#8](../../issues/8))
+- [SciFi Bow](https://sketchfab.com/3d-models/scifi-bow-39828f01fc6344ef94e2b0435d0f882a): no preview and no download ([#7](../../issues/7))
+- [Oscars academy (Dolby Theater)](https://sketchfab.com/3d-models/oscars-academy-dolby-theater-67b572fd8f7044aab9da6bf765c5e0d6): missing textures ([#5](../../issues/5))
+- [Shadowfrost Axe](https://sketchfab.com/3d-models/weaponcraft-assignment-shadowfrost-axe-dae-818c45484a9d49f7b0aa3c9da2070ddc): panel did not appear ([#4](../../issues/4))
+- [Simple rigged and animated character](https://sketchfab.com/3d-models/simple-rigged-and-animated-character-18ba27a4a60b4b70be6d80234ae62413): bones not parented in Blender ([#2](../../issues/2))
 
 A model that fails? Please [report it](#report-a-problem).
 
